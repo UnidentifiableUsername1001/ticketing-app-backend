@@ -3,14 +3,7 @@ import { ticket } from '../../models/ticket.js';
 import mongoose from 'mongoose';
 import { comments } from '../../models/comments.js';
 
-// <------ NOTES ------> 
-// recipientFunctions(intiator, ticket, comment)
-// initiator needs a standardised input from the consumer. Let's make it an object that accepts props 'email' & 'mongoId'
-// ^^ if (email AND string not empty string) return initiator.email 
-// ^^ else {user.findOne(_id: initiator.mongoId)}
-// ^^ return an array to maintain consistency across  
-
-async function filterInitiator({email, mongoId}, ticket) {
+async function filterInitiator({email=false, mongoId=false}, ticket) {
     let userIds;
     if(mongoId) {
         const initiatorId = mongoId.toString();
@@ -31,7 +24,7 @@ async function filterInitiator({email, mongoId}, ticket) {
 
 const notifyStrategy = {
     "ticketCreated": {
-        async sortRecipients({email, mongoId}) {
+        async sortRecipients({email=false, mongoId=false}) {
             if(email && email.trim() !== '') {
                 return [email]
             } else {
@@ -39,7 +32,7 @@ const notifyStrategy = {
                 return [userEmail.email];
              }    
         },
-        buildContent(ticket) {
+        buildContent({firstName, lastName}, ticket, comment) {
             return {
                 subject: `${ticket.ticketNumber}: ${ticket.title}`,
                 text: `Just confirming that we received your request. Updates are on the way!`,
@@ -52,8 +45,8 @@ const notifyStrategy = {
         }
     },
     "ticketStatusUpdated": {
-        filterInitiator,
-        buildContent({firstName, lastName, ticket}){
+        sortRecipients: filterInitiator,
+        buildContent({firstName, lastName}, ticket, comment){
             return {
                 subject: `${ticket.ticketNumber}: ${ticket.title}`,
                 text: `${firstName} ${lastName} updated the status to ${ticket.status}`,
@@ -66,8 +59,8 @@ const notifyStrategy = {
         }
     },
     "ticketAssigneeUpdated": {
-        filterInitiator,
-        buildContent({firstName, lastName, ticket}){
+        sortRecipients: filterInitiator,
+        buildContent({firstName, lastName}, ticket, comment){
             return {
                 subject: `${ticket.ticketNumber}: ${ticket.title}`,
                 text: `${firstName} ${lastName} updated the assignee to ${ticket.assignedTo}`,
@@ -80,8 +73,8 @@ const notifyStrategy = {
         }
     },
     "commentAddedNoTag": {
-        filterInitiator,
-        buildContent({firstName, lastName, ticket, comment}){
+        sortRecipients: filterInitiator,
+        buildContent({firstName, lastName}, ticket, comment){
             return {
                 subject: `${ticket.ticketNumber}: ${ticket.title}`,
                 text: `${firstName} ${lastName} commented: ${comment.bodyText}`,
@@ -95,13 +88,13 @@ const notifyStrategy = {
         }
     },
     "commentAddedTagged": {
-        async sortRecipients({email, mongoId, ticket, comment}) {
+        async sortRecipients({email=false, mongoId=false}, ticket, comment) {
             const recipients = comment.mentions.map((person) => person.toString());
             const query = { _id: { $in: recipients } };
             const emails = await user.distinct('email', query);
             return emails;
         },
-        buildContent({firstName, lastName, ticket, comment}){
+        buildContent({firstName, lastName}, ticket, comment){
             return {
                 subject: `${ticket.ticketNumber}: ${ticket.title}`,
                 text: `${firstName} ${lastName} mentioned you: ${comment.bodyText}`,
@@ -114,4 +107,8 @@ const notifyStrategy = {
             }
         }
     }
+};
+
+export {
+    notifyStrategy
 }
