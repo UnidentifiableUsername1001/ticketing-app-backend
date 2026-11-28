@@ -1,8 +1,10 @@
 import mongoose from 'mongoose';
-import { ticket, description } from '../../models/ticket.js';
+import { ticket } from '../../models/ticket.js';
 import { user } from '../../models/user.js';
 import { ticketAssignment } from '../../services/ticket-services/ticketServices.js';
 import { comments } from '../../models/comments.js';
+import { ticketNotify } from '../../services/email-notifications/notificationController.js';
+import { Initiator$ } from '@aws-sdk/client-s3';
 
 const ticketCreate = async (req, res) => {
     try {
@@ -297,6 +299,7 @@ const followTicket = async (req, res) => {
 
 const addTicketComment = async (req, res) => {
     try {
+        
         const id = req.params.id;
 
         const targetTicket = await ticket.findById(id)
@@ -358,6 +361,26 @@ const addTicketComment = async (req, res) => {
         const newComment = new comments(commentPayload);
         await targetTicket.save();
         await newComment.save();
+
+        ticketNotify({
+            ticket: targetTicket,
+            comment: newComment,
+            initiator: {
+                mongoId: postedBy
+            },
+            updateType: "commentAddedNoTag" 
+        });
+
+        if(mentions.length > 0) {
+            ticketNotify({
+                ticket: targetTicket,
+                comment: newComment,
+                initiator: {
+                    mongoId: postedBy
+                },
+                updateType: "commentAddedTagged" 
+            });
+        }
 
         return res.status(201).json({message: "Comment added", comment: newComment});
 

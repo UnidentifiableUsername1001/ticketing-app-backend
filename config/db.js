@@ -8,7 +8,9 @@ dotenv.config();
 async function connectToDataBase() {
 
     const url = process.env.MONGO_URL
-    const client = await mongoose.connect(`${url}`);
+    const client = await mongoose.connect(`${url}`, {
+        dbName: 'ticketDB'
+    });
 
     return client;
 

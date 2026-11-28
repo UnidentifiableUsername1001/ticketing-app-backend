@@ -4,7 +4,11 @@ import mongoose from 'mongoose';
 import { comments } from '../../models/comments.js';
 
 async function filterInitiator({email=false, mongoId=false}, ticket) {
+    
+    if(ticket.followers.length < 1) return [];
+
     let userIds;
+    
     if(mongoId) {
         const initiatorId = mongoId.toString();
         userIds = ticket.followers.filter((follower) => follower.toString() !== initiatorId);

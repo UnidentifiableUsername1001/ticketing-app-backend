@@ -15,16 +15,16 @@ async function ticketNotify({ticket, comment, initiator, updateType}) {
         const initiatorName = await user.findOne({_id: initiator.mongoId}).select('firstName lastName');
             if(!initiatorName) throw new Error(`User with _id - ${initiator} - was not found`);
         
-        const recipients = notifyStrategy[updateType].sortRecipients(initiator, ticket, comment);
+        const recipients = await notifyStrategy[updateType].sortRecipients(initiator, ticket, comment);
             if(Array.isArray(recipients) && recipients.length === 0) return;
 
-        const { subject, text, html } = notifyStrategy[updateType].buildContent(initiatorName, ticket, comment);
-            if(typeof emailContent !== 'object' || Object.keys(emailContent).length < 1) {
+        const { subject, text, html } = await notifyStrategy[updateType].buildContent(initiatorName, ticket, comment);
+        const missingEmailData = !subject || !text || !html || subject.trim() === '' || text.trim() === '' || html.trim() === '';
+            if(missingEmailData) {
                 const data = JSON.stringify({name: initiatorName ?? 'No data', ticket: ticket ?? 'No data', comment: comment ?? 'No data'})
                 throw new Error(`
                     The provided data or update-type was unable to return valid email content. Update-type: ${updateType} 
                     | Data: ${data}
-                    
                 `)
             };
 
@@ -37,6 +37,8 @@ async function ticketNotify({ticket, comment, initiator, updateType}) {
             };
             return concatEmails;
         };
+
+        console.log(concatenateEmails());
 
         const info = await transporter.sendMail({
             from: '"Example Team" <team@example.com>',
