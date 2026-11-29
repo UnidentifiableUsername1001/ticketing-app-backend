@@ -17,6 +17,8 @@ async function ticketNotify({ticket, comment, initiator, updateType}) {
         
         const recipients = await notifyStrategy[updateType].sortRecipients(initiator, ticket, comment);
             if(Array.isArray(recipients) && recipients.length === 0) return;
+        
+        console.log(recipients)
 
         const { subject, text, html } = await notifyStrategy[updateType].buildContent(initiatorName, ticket, comment);
         const missingEmailData = !subject || !text || !html || subject.trim() === '' || text.trim() === '' || html.trim() === '';
@@ -41,7 +43,7 @@ async function ticketNotify({ticket, comment, initiator, updateType}) {
         console.log(concatenateEmails());
 
         const info = await transporter.sendMail({
-            from: '"Example Team" <team@example.com>',
+            from: '"WiseTicket Notifications" <no-reply@wisetickets.co.uk>',
             to: concatenateEmails(),
             subject: subject,
             text: text,
