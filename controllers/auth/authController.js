@@ -3,7 +3,6 @@ import jwt from "jsonwebtoken";
 import { validationResult } from 'express-validator';
 import dotenv from 'dotenv';
 dotenv.config();
-import pino from 'pino';
 import { user } from '../../models/user.js';
 
 const JWT_SECRET = process.env.JWT_SECRET;

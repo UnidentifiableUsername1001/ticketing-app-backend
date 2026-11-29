@@ -43,7 +43,7 @@ const notifyStrategy = {
                 html: 
                     `
                         <p>Just confirming that we received your request. Updates are on the way!</p><br>
-                        <a href="https://wisetickets/ticket/${ticket._id}">View request</a>
+                        <a href="https://wisetickets.co.uk/ticket/${ticket._id}">View request</a>
                     `
             }
         }
@@ -56,7 +56,7 @@ const notifyStrategy = {
                 text: `${firstName} ${lastName} updated the status to ${ticket.status}`,
                 html: `
                     <p>${firstName} ${lastName} updated the status to ${ticket.status}</p><br>
-                    <a href="https://wisetickets/ticket/${ticket._id}">View request</a>
+                    <a href="https://wisetickets.co.uk/ticket/${ticket._id}">View request</a>
                 `
             }
             
@@ -69,8 +69,8 @@ const notifyStrategy = {
                 subject: `${ticket.ticketNumber}: ${ticket.title}`,
                 text: `${firstName} ${lastName} updated the assignee to ${ticket.assignedTo}`,
                 html: `
-                    <p>${firstName} ${lastName} updated the status to ${ticket.assignedTo}</p><br>
-                    <a href="https://wisetickets/ticket/${ticket._id}">View request</a>
+                    <p>${firstName} ${lastName} updated the assignee to ${ticket.assignedTo}</p><br>
+                    <a href="https://wisetickets.co.uk/ticket/${ticket._id}">View request</a>
                 `
             }
             
@@ -86,7 +86,7 @@ const notifyStrategy = {
                     <p>${firstName} ${lastName} commented:</p><br>
                     <hr/>
                     <p>${comment.bodyText}</p>
-                    <a href="https://wisetickets/ticket/${ticket._id}">View request</a>
+                    <a href="https://wisetickets.co.uk/ticket/${ticket._id}">View request</a>
                 `
             }
         }
@@ -106,7 +106,25 @@ const notifyStrategy = {
                     <p>${firstName} ${lastName} mentioned you:</p><br>
                     <hr/>
                     <p>${comment.bodyText}</p>
-                    <a href="https://wisetickets/ticket/${ticket._id}">View request</a>
+                    <a href="https://wisetickets.co.uk/ticket/${ticket._id}">View request</a>
+                `
+            }
+        }
+    },
+    "newFollowerAdded": {
+        async sortRecipients({mongoId}, ticket, comment) {
+            const recipients = ticket.followers.map((person) => person.toString());
+            const query = { _id: { $in: recipients } };
+            const emails = await user.distinct('email', query);
+            return emails;
+        },
+        buildContent({firstName, lastName}, ticket, comment) {
+            return {
+                subject: `${ticket.ticketNumber}: ${ticket.title}`,
+                text: `${firstName} ${lastName} added you to this request. You will now receive updates and can add comments to this request.`,
+                html: `
+                    <p>${firstName} ${lastName} added you to this request. You will now receive updates and can add comments to this request.</p><br>
+                    <a href="https://wisetickets.co.uk/ticket/${ticket._id}">View request</a>
                 `
             }
         }

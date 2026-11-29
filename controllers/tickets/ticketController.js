@@ -4,17 +4,15 @@ import { user } from '../../models/user.js';
 import { ticketAssignment } from '../../services/ticket-services/ticketServices.js';
 import { comments } from '../../models/comments.js';
 import { ticketNotify } from '../../services/email-notifications/notificationController.js';
-import { Initiator$ } from '@aws-sdk/client-s3';
 
 const ticketCreate = async (req, res) => {
     try {
 
-        const custAttributes = req.body.customAttributes ? req.body.customAttributes.map(({key, value}) => ({key: key, value: value})) : [];
-
+        const custAttributes = req.body.customAttributes 
+            ? req.body.customAttributes.map(({key, value}) => ({key: key, value: value})) 
+            : [];
         const assignedUser = await ticketAssignment(req.body.departmentId);
-
         const mappedFollowers = req.body.description.mentions.map((mention) => ({_id: mention}));
-
         const newTicket = new ticket({
             title: req.body.title,
             description: {
@@ -30,6 +28,14 @@ const ticketCreate = async (req, res) => {
         });
 
         await newTicket.save();
+
+        ticketNotify({
+            ticket: newTicket,
+            initiator: {
+                mongoId: req.user.id
+            },
+            updateType: "ticketCreated",
+        });
 
         return res.status(201).json({message: `Ticket #${newTicket.ticketNumber} created!`, id: newTicket._id})
     } catch (e) {
@@ -237,18 +243,10 @@ const ticketUpdateMeta = async (req, res) => {
         try {
 
         const id = req.params.id;
-        const ticketToUpdate = await ticket.findById(id).populate({path: 'followers', select: '_id'});
+        const ticketToUpdate = await ticket.findById(id);
         if (!ticketToUpdate) return res.status(404).json({message: 'Ticket not found'});
 
         const userId = new mongoose.Types.ObjectId(req.user.id);
-
-        let following;
-
-        for (const follower of ticketToUpdate.followers) {
-            if (Object.values(follower).includes(userId)) return following = true;
-
-            return following = false
-        };
 
         const { status, assignedTo, followers } = req.body;
         
@@ -259,15 +257,46 @@ const ticketUpdateMeta = async (req, res) => {
             return res.status(403).json({message: "You don't have permission to edit these fields"})
         }
 
+        let newFollowers = [];
+
         if (followers) {
             followers.forEach((person) => {
                 if (!ticketToUpdate.followers.includes(person)) {
-                    ticketToUpdate.followers.push(person)
+                    ticketToUpdate.followers.push(person);
+                    newFollowers.push(person);
                 }
             })
         };
 
         await ticketToUpdate.save();
+
+        if(status) {
+            ticketNotify({
+                updateType: "ticketStatusUpdated",
+                ticket: ticketToUpdate,
+                initiator: {
+                    mongoId: userId
+                }
+            });
+        }
+        if(assignedTo) {
+            ticketNotify({
+                updateType: "ticketAssigneeUpdated",
+                ticket: ticketToUpdate,
+                initiator: {
+                    mongoId: userId
+                }
+            });
+        }
+        if(newFollowers.length > 0) {
+            ticketNotify({
+                updateType: "newFollowerAdded",
+                ticket: {...ticketToUpdate.toObject(), followers: newFollowers},
+                initiator: {
+                    mongoId: userId
+                }
+            });
+        }
 
         return res.status(200).json({ticket: ticketToUpdate, message: `Ticket #${ticketToUpdate._id} updated!`});     
  
