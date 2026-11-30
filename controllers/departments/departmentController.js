@@ -29,11 +29,16 @@ const createDepartment = async (req, res) => {
             return res.status(400).json({message: "Department name is required"})
         }
 
-        const deptPayload = {
+        let deptPayload = {
             name: name.trim(),
             ticketTypes: ticketTypes,
             config: config
         };
+
+        if(deptPayload.config.assignmentStrategy === '') {
+            deptPayload.config.assignmentStrategy = 'Load Balance'
+        }
+
         const newDepartment = new department(deptPayload);
         await newDepartment.save();
 

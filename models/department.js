@@ -13,18 +13,17 @@ const departmentSchema = new Schema({
     name: {
         type: String,
         required: true,
-        unique: true,
         trim: true
     },
 
     ticketTypes: [{
         typeName: { type: String, required: true },
         fields: [{
-            name: {type: String, required: true},
-            expectedType: {type: String, required: true},
+            name: {type: String, required: false},
+            expectedType: {type: String, required: false},
             toolTipText: {type: String, required: false},
             dataSource: {type: String, required: false},
-            required: {type: Boolean, required: true}
+            required: {type: Boolean, required: false}
         }],
 }],
 
@@ -38,6 +37,7 @@ const departmentSchema = new Schema({
 }, { timestamps: true });
 
 departmentSchema.plugin(auditPlugin);
+departmentSchema.index({ companyId: 1, name: 1 }, { unique: true });
 
 const department = mongoose.model('Department', departmentSchema);
 
