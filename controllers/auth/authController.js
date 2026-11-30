@@ -18,7 +18,6 @@ const loginController = async (req, res) => {
         const email = req.body.email;
         
         const theUser = await user.findOne({email: email}).setOptions({skipTenant: true});
-        
 
         if (!theUser) return res.status(404).json({message: "User not found"});
 
@@ -51,7 +50,7 @@ const loginController = async (req, res) => {
         };
 
         const authToken = jwt.sign(payload, JWT_SECRET, {expiresIn: '1h'});
-        console.log('User logged in successfully');
+        
         return res.status(200).json({
             authToken: authToken, 
             firstName: theUser.firstName, 
@@ -59,6 +58,7 @@ const loginController = async (req, res) => {
             email: email, 
             message: "User logged in!"
         });
+
     } catch (e) {
         console.error(e);
         return res.status(500).json({message: 'Internal server error', details: e.message});
@@ -109,7 +109,51 @@ const passwordReset = async (req, res) => {
     }
 };
 
+const demoLogin = async (req, res) => {
+    try {
+
+        let envVars;
+
+        if(req.body.environment === "adminEnvironment") {
+            envVars = {
+                email: process.env.DEMO_ADMIN_EMAIL,
+                companyId: process.env.DEMO_ADMIN_COMPANY_ID
+            } 
+        } else {
+            envVars = {
+                email: process.env.DEMO_STD_USER_EMAIL,
+                companyId: process.env.DEMO_STD_USER_COMPANY_ID
+            }
+        };
+
+        const theUser = await user.findOne({email: envVars.email}).setOptions({skipTenant: true});
+            if (!theUser) return res.status(404).json({message: "User not found"});
+
+        let payload = {
+            user: {
+                id: theUser._id.toString(),
+                role: theUser.role,
+                companyId: envVars.companyId,
+                department: theUser.departmentId,
+                scope: 'user_scope'
+            },
+        };
+
+        const authToken = jwt.sign(payload, JWT_SECRET, {expiresIn: '1h'});
+        
+        return res.status(200).json({
+            authToken: authToken,  
+            message: "User logged in!"
+        });
+
+    } catch (e) {
+        console.error(e);
+        return res.status(500).json({message: 'Internal server error', details: e.message});
+    }
+}
+
 export {
     loginController,
     passwordReset,
+    demoLogin
 }

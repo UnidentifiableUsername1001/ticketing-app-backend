@@ -1,6 +1,6 @@
 import express from 'express';
 import { body } from 'express-validator';
-import { loginController, passwordReset } from '../controllers/auth/authController.js';
+import { demoLogin, loginController, passwordReset } from '../controllers/auth/authController.js';
 import { reqAuthPassReset } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -20,6 +20,8 @@ const passwordResetValidationRiles = [checkNewPassword];
 
 // Login route 
 router.post('/login', profileValidationRules, loginController);
+
+router.post('/demo-login', profileValidationRules, demoLogin);
 
 router.put('/password-reset', passwordResetValidationRiles, reqAuthPassReset, passwordReset);
 

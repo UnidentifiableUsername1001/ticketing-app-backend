@@ -3,14 +3,10 @@ import { ticket } from '../../models/ticket.js';
 import { transporter } from '../../config/nodemailer.js';
 import { notifyStrategy } from './metaConfiguration.js';
 
-// <----- NOTES -----> 
-// Use document.findOne on the initiator; selecting firstName, lastName and email (_id always returns);
-// Call recipient and buildContent methods using updateType -> if recipient returns a blank array, throw Error
-// Concatenate the array of user emails to the following format: 'email1@email.com, email2@email.com ...'
-// Instantiate nodemailer's sendMail method, inputing the returned data from buildContent, the concatenated email string array and use Ethereal mail credentials
-// Verify this works by incorporating into a single route, once complete, also implement error handling based on the nodemailer docs
-
 async function ticketNotify({ticket, comment, initiator, updateType}) {
+    
+    if(ticket.companyId.toString() === process.env.DEMO_ADMIN_COMPANY_ID) return;
+
     try {
         const initiatorName = await user.findOne({_id: initiator.mongoId}).select('firstName lastName');
             if(!initiatorName) throw new Error(`User with _id - ${initiator} - was not found`);

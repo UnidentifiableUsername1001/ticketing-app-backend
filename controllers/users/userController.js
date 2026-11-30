@@ -73,26 +73,31 @@ const createUser = async (req, res) => {
 const updateUser = async (req, res) => {
     try {
         const userId = req.params.userId
-        const userToUpdate = await user.findOne({_id: userId});
 
+        const userToUpdate = await user.findOne({_id: userId});
+        
         if (!userToUpdate) {
             return res.status(404).json({ message: `User "${userId}" not found`});
+        }
+
+        if(userToUpdate.email === process.env.DEMO_ADMIN_EMAIL || userToUpdate.email === process.env.DEMO_STD_USER_EMAIL) {
+            return res.status(403).json({message: "Editing demo user credentials is disabled."});
         }
 
         if (req.user.role !== 'Admin' && req.user.role !== 'Manager') {
             return res.status(403).json({message: "Not authorised to update users outside your department"});
         }
 
-        const { firstName, lastName, jobTitle, departmentId, role, passwordResetRequired, email } = req.body;
         const setFields = {};
 
-        if (firstName !== undefined && firstName !== '') setFields.firstName = firstName.trim();
-        if (lastName !== undefined && lastName !== '') setFields.lastName = lastName.trim();
-        if (jobTitle !== undefined && jobTitle !== '') setFields.jobTitle = jobTitle.trim();
-        if (departmentId !== undefined && departmentId !== '') setFields.departmentId = departmentId;
-        if (role !== undefined && role !== '') setFields.role = role;
-        if (passwordResetRequired !== undefined) setFields.passwordResetRequired = passwordResetRequired;
-        if (email !== undefined && email !== '') setFields.email = email;
+        for (const [key, value] of Object.entries(req.body)) {
+            if(value !== undefined && value !== '') {
+                let trimOrInit = typeof value == 'string' 
+                    ? value.trim()
+                    : value
+                setFields[key] = trimOrInit;
+            }
+        }
 
         if (Object.keys(setFields).length === 0) {
             return res.status(400).json({ message: "No valid fields provided for update" });
@@ -114,7 +119,12 @@ const updateUser = async (req, res) => {
 
 const deleteUser = async (req, res) => {
     try {
-        const userId = req.params.userId;
+        const userId = req.params.userId
+
+        const userEmail = await user.findOne({_id: userId}).select('email');
+
+        if(userEmail.email === process.env.DEMO_ADMIN_EMAIL || userEmail.email === process.env.DEMO_STD_USER_EMAIL)
+            return res.status(403).json({message: "Demo account cannot be deleted"});
         
         const deleted = await user.deleteOne({ _id: userId});
 
