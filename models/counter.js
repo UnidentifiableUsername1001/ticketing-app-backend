@@ -13,7 +13,6 @@ const newCounter = new Schema({
     modelName: {
         type: String,
         enum: ['Ticket'],
-        unique: true,
         required: true,
     },
 
@@ -25,6 +24,7 @@ const newCounter = new Schema({
 });
 
 newCounter.plugin(auditPlugin)
+newCounter.index({ companyId: 1, modelName: 1 }, { unique: true })
 
 const counter = mongoose.model('Counter', newCounter);
 export {
