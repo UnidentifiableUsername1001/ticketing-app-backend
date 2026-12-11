@@ -92,29 +92,22 @@ const getRequestedByUser = async (req, res) => {
 
 const ticketSearch = async (req, res) => {
     try {
-
-        console.log(req.query);
         let query = {};
-        const { page = 1, limit = 10} = req.query;
+        const { page = 1, limit = 15} = req.query;
         const reqObjKey = Object.keys(req.query);
         const reqObjValue = Object.keys(req.query).map(key => req.query[key]);
 
-        
-        const setQuery = () => {
-            const whiteList = ['_id', 'ticketNumber', 'status', 'departmentId', 'ticketType', 'assignedTo', 'createdBy'];
-            for (let i = 0; i < reqObjValue.length; i++) {
-                if (reqObjValue[i] !== undefined && reqObjValue[i] !== "" && whiteList.includes(reqObjKey[i])) {
+        const whiteList = ['_id', 'ticketNumber', 'status', 'departmentId', 'ticketType', 'assignedTo', 'createdBy'];
+        for (let i = 0; i < reqObjValue.length; i++) {
+            if (reqObjValue[i] !== undefined && reqObjValue[i] !== "" && whiteList.includes(reqObjKey[i])) {
 
-                        Array.isArray(reqObjValue[i]) ? 
-                            query[reqObjKey[i]] = { $in: reqObjValue[i] } 
-                            : 
-                            query[reqObjKey[i]] = reqObjValue[i]
+                    Array.isArray(reqObjValue[i]) ? 
+                        query[reqObjKey[i]] = { $in: reqObjValue[i] } 
+                        : 
+                        query[reqObjKey[i]] = reqObjValue[i]
 
-                }
-            };
+            }
         };
-
-        setQuery();
 
         if (Object.keys(query).length === 0){
             return res.status(400).json({message: "Please input search parameters"});
