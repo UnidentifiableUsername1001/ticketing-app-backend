@@ -8,9 +8,10 @@ import { fakeCompany, fakeDepartment, fakePerson } from "./fakeDocuments";
 
 async function seedOneOfEach(options={
     assertPasswordReset: false,
+    setRole: null
 }) {
     let documents = {
-        user: fakePerson(),
+        user: fakePerson(options.setRole),
         department: fakeDepartment(),
         company: fakeCompany(),
     };

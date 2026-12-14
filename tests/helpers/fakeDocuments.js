@@ -8,8 +8,9 @@ function fakeCompany() {
     }
 };
 
-function fakePerson() {
+function fakePerson(role=null) {
     const roles = ['User', 'Admin', 'Manager'];
+    const roleToSet = role ?? roles[Math.floor(Math.random() * 3)]
     return {
         firstName: faker.person.firstName(),
         lastName: faker.person.lastName(),
@@ -19,7 +20,7 @@ function fakePerson() {
             length: 20,
             prefix: '1!Gh'
         }),
-        role: roles[Math.floor(Math.random() * 3)],
+        role: roleToSet,
         companyId: null,
         departmentId: null,
         passwordResetRequired: false

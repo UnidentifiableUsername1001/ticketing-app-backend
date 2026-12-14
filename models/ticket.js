@@ -97,20 +97,18 @@ ticketSchema.pre('validate', async function () {
     if (!this.isNew) {
         return;
     }
-    try {
-        const ticketCounter = await counter.findOneAndUpdate(
-            {
-                modelName: 'Ticket',
-                companyId: this.companyId
-            },
-            {$inc: {sequenceValue: 1} },
-            {returnDocument: "after", upsert: true}
-        );
-        
-        this.ticketNumber = ticketCounter.sequenceValue;
-    } catch (e) {
-        console.log(e);
-    }
+
+    const ticketCounter = await counter.findOneAndUpdate(
+        {
+            modelName: 'Ticket',
+            companyId: this.companyId
+        },
+        {$inc: {sequenceValue: 1} },
+        {returnDocument: "after", upsert: true}
+    ).setOptions({skipTenant: true});
+    
+    this.ticketNumber = ticketCounter.sequenceValue;
+
 });
 
 const description = mongoose.model('Description', descriptionSchema);
