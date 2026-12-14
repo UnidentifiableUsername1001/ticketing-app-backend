@@ -1,12 +1,12 @@
 
 *.log
 *.tmp
-
+*.test.*
 
 **/*.log
 **/*.tmp
 *.env
-
+tests/
 
 node_modules/
 .git/

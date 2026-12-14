@@ -1,10 +1,6 @@
 import jwt from 'jsonwebtoken';
-import dotenv from 'dotenv';
 import { tenantStorage } from '../context/tenantStorage.js';
-
-dotenv.config();
 const JWT_SECRET = process.env.JWT_SECRET;
-
 
 const requireAuthStandard = (req, res, next) => {
     const token = req.header('Authorization');

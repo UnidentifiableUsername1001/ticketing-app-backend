@@ -128,7 +128,7 @@ const companyRegistration = async (req, res) => {
             }
         })
 
-    return res.status(transactionResult.status).send(transactionResult.message);
+        return res.status(transactionResult.status).send(transactionResult.message);
 
     } catch (e) {
         console.log(e);

@@ -19,16 +19,16 @@ const loginController = async (req, res) => {
         
         const theUser = await user.findOne({email: email}).setOptions({skipTenant: true});
 
-        if (!theUser) return res.status(404).json({message: "User not found"});
+        if (!theUser) return res.status(404).json({message: "Incorrect details, please try again."});
 
         const passwordResult = await bcrypt.compare(req.body.password, theUser.password);
 
         if (!passwordResult) {
             console.error('Passwords do not match');
-            return res.status(400).json({ error: 'Incorrect details, please try again.' });
+            return res.status(400).json({ message: 'Incorrect details, please try again.' });
         }
 
-        if (theUser.passwordResetRequired || req.body.voluntaryReset === true) {
+        if (theUser.passwordResetRequired || req.body.voluntaryReset) {
             let payload = {
                 user: {
                     id: theUser._id.toString(),
@@ -53,8 +53,6 @@ const loginController = async (req, res) => {
         
         return res.status(200).json({
             authToken: authToken, 
-            firstName: theUser.firstName, 
-            lastName: theUser.lastName, 
             email: email, 
             message: "User logged in!"
         });
