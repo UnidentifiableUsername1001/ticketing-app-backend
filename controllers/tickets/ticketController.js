@@ -50,11 +50,10 @@ const ticketGetAll = async (req, res) => {
 
         let query = {};
 
-        if (!req.query.search) {
-            query.status = { $ne: 'Closed'}
-        }
+        query.status = { $ne: 'Closed'}
 
-        if (req.user.role !== 'Admin' && !req.query.search) {
+
+        if (req.user.role !== 'Admin') {
             query.departmentId = req.user.department;
         };
 
@@ -229,6 +228,7 @@ const ticketGetById = async (req, res) => {
     } catch (e) {
         console.log('Error fetching: ', e);
         res.status(500).send(`Internal server error. Error: ${e}`);
+        throw new Error('Unexpected error: ', e)
     }
 };
 
@@ -359,7 +359,7 @@ const addTicketComment = async (req, res) => {
             const count = await user.countDocuments({_id: { $in: mentions } });
 
             if(mentions.length !== count && mentions.length !== 0) 
-                return res.status(400).json({message: "1 or more mentioned users don't exist. Please refresh the page and re-tag users."});
+                return res.status(400).json({message: "1 or more mentioned users don't exist."});
 
             mentions.forEach((person) => {
                 const id = new mongoose.Types.ObjectId(person);

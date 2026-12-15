@@ -37,7 +37,7 @@ router.put('/:id/update', requireAuthStandard, ticketUpdateMeta);
 
 router.post('/:id/add-comment', requireAuthStandard, addTicketComment);
 
-router.get('/:id/follow', requireAuthStandard, followTicket);
+router.put('/:id/follow', requireAuthStandard, followTicket);
 
 export {
     router
