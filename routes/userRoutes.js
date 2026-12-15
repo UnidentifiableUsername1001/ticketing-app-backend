@@ -12,9 +12,9 @@ router.get('/:id', requireAuthStandard, getUserById);
 
 router.post('/new-user', requireAuthStandard, verifyRole(['Admin']), createUser);
 
-router.put('/update-user/:userId', requireAuthStandard, verifyRole(['Admin', 'Manager']), updateUser);
+router.put('/:id/update-user', requireAuthStandard, verifyRole(['Admin', 'Manager']), updateUser);
 
-router.delete('/delete/:userId', requireAuthStandard, verifyRole(['Admin', 'Manager']), deleteUser);
+router.delete('/:id/delete', requireAuthStandard, verifyRole(['Admin', 'Manager']), deleteUser);
 
 export {
     router

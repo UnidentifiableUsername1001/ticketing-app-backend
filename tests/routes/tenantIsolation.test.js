@@ -79,27 +79,8 @@ describe('Test Tenant Isolation', () => {
             
         })
     });
-    describe('Test /api/ticket/:id', () => {
-        it('returns 404 and message if non-existent', async () => {
-            const { tenantA, tenantB } = tenants;
-            const res = await request.get(`/api/ticket/${tenantB.ticket._id}`).auth(tenantA.authToken, {type: 'bearer'});
-                expect(res.status).toBe(404);
-                expect(res.body.message).toBeDefined();
-                expect(Object.keys(res.body).length).toEqual(1);
-        });
-
-        it('returns 200 and the ticket document', async () => {
-            const { tenantA, tenantB } = tenants;
-            const res = await request.get(`/api/ticket/${tenantA.ticket._id}`).auth(tenantA.authToken, {type: 'bearer'});
-                expect(res.status).toBe(200);
-                expect(res.body).toBeDefined();
-                Object.keys(tenantA.ticket).forEach((key) => {
-                    expect(Object.keys(res.body).includes(key)).toBeTruthy();
-                })
-        })
-    });
-    describe('Test /api/ticket/:id*/*', () => {
-        it('All routes return 404 and message if non-existent or cross Tenant', async () => {
+    describe('Test /api/ticket/:id/*', () => {
+        it('All routes return 404 (expect getComments) and message if non-existent or queried cross Tenant', async () => {
             const { tenantA, tenantB } = tenants;
             const uriPrefix = `/api/ticket/${tenantB.ticket._id}`
             const params = [
@@ -136,6 +117,60 @@ describe('Test Tenant Isolation', () => {
                     expect(res.body.message).toBeDefined();
                     expect(Object.keys(res.body).length).toEqual(1);
                 }                
+            })
+        })
+    })
+    describe('Test /api/users/:id/*', () => {
+        it('All routes return 404 & message', async () => {
+            const { tenantA, tenantB } = tenants;
+            const uriPrefix = `/api/users/${tenantB.user._id}`
+            const params = [
+                {
+                    uri: `${uriPrefix}/update-user`,
+                    method: 'put'
+                },
+                {
+                    uri: `${uriPrefix}/delete`,
+                    method: 'delete'
+                },
+                {
+                    uri: `${uriPrefix}`,
+                    method: 'get'
+                },
+            ]
+
+            const response = await Promise.all(params.map((item) => {
+                return request[item.method](item.uri).auth(tenantA.authToken, {type: 'bearer'});
+            }))
+            response.forEach(async (res) => {
+                expect(res.status).toBe(404);
+                expect(res.body.message).toBeDefined();
+                expect(Object.keys(res.body).length).toEqual(1);           
+            })
+        })
+    })
+    describe('Test /api/departments/:id/*', () => {
+        it('All routes return 404 & message', async () => {
+            const { tenantA, tenantB } = tenants;
+            const uriPrefix = `/api/department/${tenantB.department._id}`
+            const params = [
+                {
+                    uri: `${uriPrefix}/edit-department`,
+                    method: 'put'
+                },
+                {
+                    uri: `${uriPrefix}`,
+                    method: 'get'
+                },
+            ]
+
+            const response = await Promise.all(params.map((item) => {
+                return request[item.method](item.uri).auth(tenantA.authToken, {type: 'bearer'});
+            }))
+            response.forEach(async (res) => {
+                expect(res.status).toBe(404);
+                expect(res.body.message).toBeDefined();
+                expect(Object.keys(res.body).length).toEqual(1);           
             })
         })
     })

@@ -16,7 +16,7 @@ router.get('/:id', requireAuthStandard, getDeptById);
 
 router.post('/new-department', requireAuthStandard, verifyRole(['Admin']), createDepartment);
 
-router.put('/edit-department/:deptId', requireAuthStandard, verifyRole(['Admin', 'Manager']), editDepartment);
+router.put('/:id/edit-department', requireAuthStandard, verifyRole(['Admin', 'Manager']), editDepartment);
 
 export {
     router

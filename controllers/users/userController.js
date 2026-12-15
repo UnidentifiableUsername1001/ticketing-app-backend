@@ -123,7 +123,7 @@ const deleteUser = async (req, res) => {
 
         const userEmail = await user.findOne({_id: userId}).select('email');
 
-        if(userEmail.email === process.env.DEMO_ADMIN_EMAIL || userEmail.email === process.env.DEMO_STD_USER_EMAIL)
+        if(userEmail?.email === process.env.DEMO_ADMIN_EMAIL || userEmail?.email === process.env.DEMO_STD_USER_EMAIL)
             return res.status(403).json({message: "Demo account cannot be deleted"});
         
         const deleted = await user.deleteOne({ _id: userId});
