@@ -1,4 +1,4 @@
-import { seedOneOfEach } from "../helpers/seed";
+import { seedData } from "../helpers/seed";
 import jwt from 'jsonwebtoken';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { request } from '../setup';
@@ -34,9 +34,9 @@ describe('Test Tenant Isolation', () => {
             let seedData;
 
             if(prop === 'tenantC') {
-                seedData = await seedOneOfEach({setRole: 'User', assertPasswordReset: false});
+                seedData = await seedData({setRole: 'User', assertPasswordReset: false});
             } else {
-                seedData = await seedOneOfEach({setRole: 'Admin', assertPasswordReset: false});
+                seedData = await seedData({setRole: 'Admin', assertPasswordReset: false});
             }
             
             seedData.ticket = oneTicket(seedData);

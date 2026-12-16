@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { request } from '../setup';
 import { faker } from '@faker-js/faker';
 import { user } from '../../models/user';
-import { seedOneOfEach } from '../helpers/seed';
+import { seedData } from '../helpers/seed';
 import jwt from 'jsonwebtoken'
 import { department } from '../../models/department';
 
@@ -33,7 +33,7 @@ describe('Test auth routes', () => {
         })
 
         it('returns 400 & message on incorrect password', async () => {
-            const documents = await seedOneOfEach();
+            const documents = await seedData();
             const res = await request.post('/api/auth/login').send({
                 email: documents.user.email,
                 password: 'SomeFakePass12!'
@@ -44,7 +44,7 @@ describe('Test auth routes', () => {
         })
 
         it('returns 200 & jwt on login', async () => {
-            const documents = await seedOneOfEach();
+            const documents = await seedData();
             const res = await request.post('/api/auth/login').send({
                 email: documents.user.email,
                 password: documents.user.password
@@ -66,7 +66,7 @@ describe('Test auth routes', () => {
         })
 
         it('returns 200 & reset only jwt if passwordResetRequired = true', async () => {
-            const documents = await seedOneOfEach({assertPasswordReset: true});
+            const documents = await seedData({assertPasswordReset: true});
             const res = await request.post('/api/auth/login').send({
                 email: documents.user.email,
                 password: documents.user.password
@@ -80,7 +80,7 @@ describe('Test auth routes', () => {
         })
 
         it('returns 200 & reset only jwt if voluntaryReset = true', async () => {
-            const documents = await seedOneOfEach();
+            const documents = await seedData();
             const res = await request.post('/api/auth/login').send({
                 email: documents.user.email,
                 password: documents.user.password,
