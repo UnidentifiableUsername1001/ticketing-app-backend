@@ -5,7 +5,6 @@ import { router as ticketRoutes } from './routes/ticketRoutes.js';
 import { router as userRoutes } from './routes/userRoutes.js';
 import { router as departmentRoutes } from './routes/departmentRoutes.js';
 import { router as companyRoutes } from './routes/companyRoutes.js';
-import supertest from 'supertest';
 
 const app = express();
 
