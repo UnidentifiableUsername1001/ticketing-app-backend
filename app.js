@@ -6,7 +6,6 @@ import { router as userRoutes } from './routes/userRoutes.js';
 import { router as departmentRoutes } from './routes/departmentRoutes.js';
 import { router as companyRoutes } from './routes/companyRoutes.js';
 
-
 const app = express();
 
 app.use(cors({
