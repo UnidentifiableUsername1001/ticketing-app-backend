@@ -10,7 +10,7 @@ router.get('/', requireAuthStandard, userGetAll);
 
 router.get('/:id', requireAuthStandard, getUserById);
 
-router.post('/new-user', requireAuthStandard, verifyRole(['Admin']), createUser);
+router.post('/new-user', requireAuthStandard, verifyRole(['Admin', 'Manager']), createUser);
 
 router.put('/:id/update-user', requireAuthStandard, verifyRole(['Admin', 'Manager']), updateUser);
 

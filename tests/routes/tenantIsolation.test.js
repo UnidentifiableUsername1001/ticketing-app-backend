@@ -1,4 +1,4 @@
-import { seedData } from '../helpers/seed';
+import { seedData, findAdminToken } from '../helpers/seed';
 import jwt from 'jsonwebtoken';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { request } from '../setup';
@@ -11,7 +11,6 @@ describe('Test Tenant Isolation', () => {
     let tenants;
 
     beforeEach(async () => {
-
         tenants = await seedData({
             amount: {
                 tenants: 3,
@@ -24,41 +23,22 @@ describe('Test Tenant Isolation', () => {
                 user: {
                     role: 'User'
                 }
+            },
+            auth: {
+                server: request,
+                runAuth: true
             }
         })
-
-        tenants.authTokens = [];
-
-        for(const comp of tenants) {
-
-            const index = tenants.indexOf(comp);
-
-            const adminUser = () => {
-                for(let i = 0; i < comp.users.length; i++) {
-                    if(comp.users[i].role === 'Admin') return comp.users[i]
-                }
-            }
-
-            const auth = await request.post('/api/auth/login').send({
-                email: adminUser().email,
-                password: adminUser().password
-            });
-
-            tenants[index].authToken = {
-                userId: adminUser()._id,
-                token: auth.body.authToken
-            }
-        }
     })
     describe('Test /api/ticket/', () => {
         it('returns only their own tenants tickets', async () => {
             const tenantA = tenants[0];
 
-            const res = await request.get('/api/ticket/').auth(tenantA.authToken.token, {type: 'bearer'});
+            const res = await request.get('/api/ticket/').auth(findAdminToken(tenantA.users, 'Admin'), {type: 'bearer'});
                 expect(res.status).toBe(200);
                 
             const { message, ticketArray } = res.body;
-                expect(ticketArray).toBeTypeOf('object');
+                expect(ticketArray).toBeTypeOf('object');   
             
             ticketArray.forEach((ticket) => {
                 expect(ticket.companyId.toString()).toBe(tenantA.company._id.toString());
@@ -67,7 +47,6 @@ describe('Test Tenant Isolation', () => {
                     expect(Object.keys(ticket).includes(key)).toBeTruthy()
                 })
             })
-            
         })
     });
     describe('Test /api/ticket/:id/*', () => {
@@ -99,7 +78,7 @@ describe('Test Tenant Isolation', () => {
             ]
 
             const response = await Promise.all(params.map((item) => {
-                return request[item.method](item.uri).auth(tenantA.authToken.token, {type: 'bearer'});
+                return request[item.method](item.uri).auth(findAdminToken(tenantA.users, 'Admin'), {type: 'bearer'});
             }))
 
             response.forEach((res) => {
@@ -134,7 +113,7 @@ describe('Test Tenant Isolation', () => {
             ]
 
             const response = await Promise.all(params.map((item) => {
-                return request[item.method](item.uri).auth(tenantA.authToken.token, {type: 'bearer'});
+                return request[item.method](item.uri).auth(findAdminToken(tenantA.users, 'Admin'), {type: 'bearer'});
             }))
             response.forEach((res) => {
                 expect(res.status).toBe(404);
@@ -160,7 +139,7 @@ describe('Test Tenant Isolation', () => {
             ]
 
             const response = await Promise.all(params.map((item) => {
-                return request[item.method](item.uri).auth(tenantA.authToken.token, {type: 'bearer'});
+                return request[item.method](item.uri).auth(findAdminToken(tenantA.users, 'Admin'), {type: 'bearer'});
             }))
             response.forEach((res) => {
                 expect(res.status).toBe(404);

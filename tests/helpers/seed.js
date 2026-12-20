@@ -25,13 +25,19 @@ import { comments } from "../../models/comments.js";
  * @property {TicketOptions} [ticket]
  * @property {UserOptions} [user]
  * @property {CommentOptions} [comment]
+ * @property {boolean} [runAuthFlow] If true, obtains an auth token for all users
+ */
+
+/**
+ * @typedef {Object} Auth
+ * @property {Object} server The supertest instance
+ * @property {boolean} runAuth Boolean flag that triggers auth flow for all seeded users and return it to tenants.users[i].authToken
  */
 
 /**
  * @typedef {Object} BuilderOptions
  * @property {AmountOptions} [amount] Amount of entities to generate
- * @property {boolean} [assertPasswordReset=false] sets requirePasswordReset = true on user documents.
- * @property {'Admin' | 'Manager' | 'User' | null } [setRole=null] Optional role override, otherwise randomly selected.
+ * @property {Auth} [auth] Initiate auth flow and provide supertest instance
  * @property {DocOptions} [docOptions] Options to inject custom data into seeded documents
  */
 
@@ -49,7 +55,15 @@ const defaultAmounts = {
     comments: null
 }
 
-async function seedData({amount = {}, docOptions = {}} = {}) {
+const findAdminToken = (users, roleToFind) => {
+    let foundAdmin;
+    users.forEach(({role, authToken}) => {
+        if(role === roleToFind) return foundAdmin = authToken;
+    })
+    return foundAdmin;
+}
+
+async function seedData({amount = {}, docOptions = {}, auth = {}} = {}) {
     
     const mergedAmounts = {
         ...defaultAmounts,
@@ -86,6 +100,7 @@ async function seedData({amount = {}, docOptions = {}} = {}) {
             users: [],
             tickets: [],
             comments: [],
+            authTokens: []
         }
 
         const newCompany = new company(fakeCompany());
@@ -107,49 +122,43 @@ async function seedData({amount = {}, docOptions = {}} = {}) {
 
             const hashedPass = (pass) => hash(pass, 10)
 
-            if(amounts?.users?.length === 1) {
-                const theUser = fakePerson(
-                    {
-                        company: finalTenant.company,
-                        department: finalTenant.departments[0]
-                    },
-                    {
-                        ...docOptions?.user,
-                        role: docOptions?.user?.role ?? 'Admin'
-                    },
-                )
+            const randomDepartment = finalTenant.departments.length > 1
+                ? finalTenant.departments[Math.floor(Math.random() * finalTenant.departments.length)]
+                : finalTenant.departments[0]
 
-                const newUser = new user({...theUser, password: await hashedPass(theUser.password)});
-                    newUser.$locals.skipTenant = true
-                    await newUser.save();
-                rawUsers.push({...theUser, _id: newUser._id}) 
-            } else {
-                const randomDepartment = finalTenant.departments.length > 1
-                    ? finalTenant.departments[Math.floor(Math.random() * finalTenant.departments.length)]
-                    : finalTenant.departments[0]
+            const roleToSet = amounts.users.indexOf(item) === 0
+                ? 'Admin'
+                : amounts.users.indexOf(item) === 1
+                ? docOptions?.user?.role
+                : null
 
-                const roleToSet = amounts.users.indexOf(item) === 0
-                    ? 'Admin'
-                    : amounts.users.indexOf(item) === 1
-                    ? docOptions?.user?.role
-                    : null
+            const rawUser = fakePerson({
+                company: finalTenant.company,
+                department: randomDepartment
+            }, {...docOptions?.user, role: roleToSet});
 
-                const rawUser = fakePerson({
-                    company: finalTenant.company,
-                    department: randomDepartment
-                }, {...docOptions?.user, role: roleToSet});
+            const newUser = new user({...rawUser, password: await hashedPass(rawUser.password)});
+                newUser.$locals.skipTenant = true
+                await newUser.save();
 
-                const newUser = new user({...rawUser, password: await hashedPass(rawUser.password)});
-                    newUser.$locals.skipTenant = true
-                    await newUser.save();
+            let authToken;
 
-                rawUsers.push({...rawUser, _id: newUser._id});
+            if(auth.runAuth) {
+                const response = await auth.server.post('/api/auth/login').send({
+                    email: rawUser.email,
+                    password: rawUser.password
+                });
+
+                authToken = response.body.authToken
             }
+
+            rawUsers.push({...rawUser, _id: newUser._id, authToken: authToken});
             
         };
 
-        finalTenant.users = [...rawUsers]
+        finalTenant.users = [...rawUsers];
 
+        // [ TICKET INJECTION ]
         if(amounts.tickets) {
             for(const tick of amounts.tickets) {
                 const newTicket = new ticket(fakeTicket(
@@ -171,6 +180,7 @@ async function seedData({amount = {}, docOptions = {}} = {}) {
             }
         }
 
+        // [ COMMENT INJECTION ]
         if(amounts.comments) {
             for(const comm of amounts.comments) {
                 const newComment = new comments(fakeComment(
@@ -198,5 +208,6 @@ async function seedData({amount = {}, docOptions = {}} = {}) {
 }
 
 export {
-    seedData
+    seedData,
+    findAdminToken
 }
