@@ -69,7 +69,6 @@ const ticketGetAll = async (req, res) => {
     } catch (e) {
         console.error('Error processing: ', e);
         res.status(500).send("Internal server error");
-        throw new Error(e)
     };
 };
 

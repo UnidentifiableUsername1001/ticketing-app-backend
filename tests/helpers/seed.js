@@ -103,7 +103,7 @@ async function seedData({amount = {}, docOptions = {}} = {}) {
         const rawUsers = [];
 
         // [ USER INJECTION ]
-        for(const item of amounts?.users) {
+        for(const item of amounts.users) {
 
             const hashedPass = (pass) => hash(pass, 10)
 
