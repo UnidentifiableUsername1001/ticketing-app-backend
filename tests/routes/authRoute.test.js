@@ -5,6 +5,7 @@ import { user } from '../../models/user';
 import { seedData } from '../helpers/seed';
 import jwt from 'jsonwebtoken'
 import { department } from '../../models/department';
+import { passwordReset } from '../../controllers/auth/authController';
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
@@ -35,7 +36,7 @@ describe('Test auth routes', () => {
         it('returns 400 & message on incorrect password', async () => {
             const documents = await seedData();
             const res = await request.post('/api/auth/login').send({
-                email: documents.user.email,
+                email: documents[0].users[0].email,
                 password: 'SomeFakePass12!'
             });
             expect(res.status).toBe(400);
@@ -46,18 +47,18 @@ describe('Test auth routes', () => {
         it('returns 200 & jwt on login', async () => {
             const documents = await seedData();
             const res = await request.post('/api/auth/login').send({
-                email: documents.user.email,
-                password: documents.user.password
+                email: documents[0].users[0].email,
+                password: documents[0].users[0].password
             });
 
             const decoded = jwt.verify(res.body.authToken, JWT_SECRET);
             const { id, companyId, department, scope, role } = decoded.user;
             const objectToMatch = {
-                id: documents.user._id.toString(),
-                department: documents.user.departmentId.toString(),
-                companyId: documents.user.companyId.toString(),
+                id: documents[0].users[0]._id.toString(),
+                department: documents[0].users[0].departmentId.toString(),
+                companyId: documents[0].users[0].companyId.toString(),
                 scope: 'user_scope',
-                role: documents.user.role,
+                role: documents[0].users[0].role,
             }      
             expect(res.body.email).toBeDefined();
             expect(res.body.authToken).toBeTypeOf('string');
@@ -66,32 +67,34 @@ describe('Test auth routes', () => {
         })
 
         it('returns 200 & reset only jwt if passwordResetRequired = true', async () => {
-            const documents = await seedData({assertPasswordReset: true});
+            const documents = await seedData({docOptions: {user: { passwordResetRequired: true }}});
             const res = await request.post('/api/auth/login').send({
-                email: documents.user.email,
-                password: documents.user.password
+                email: documents[0].users[0].email,
+                password: documents[0].users[0].password
             });
             const decoded = jwt.verify(res.body.authToken, JWT_SECRET);
             const { id, scope } = decoded.user;
             expect(res.body.authToken).toBeTypeOf('string');
             expect(id && scope).toBeDefined();
             expect(decoded.companyId && decoded.department && decoded.role).toBeUndefined();
-            expect(decoded.user).toMatchObject({id: documents.user._id.toString(), scope: 'password_reset_only'})
+            expect(decoded.user).toMatchObject({id: documents[0].users[0]._id.toString(), scope: 'password_reset_only'})
         })
 
         it('returns 200 & reset only jwt if voluntaryReset = true', async () => {
             const documents = await seedData();
             const res = await request.post('/api/auth/login').send({
-                email: documents.user.email,
-                password: documents.user.password,
+                email: documents[0].users[0].email,
+                password: documents[0].users[0].password,
                 voluntaryReset: true
             });
             const decoded = jwt.verify(res.body.authToken, JWT_SECRET);
             const { id, scope } = decoded.user;
             expect(res.body.authToken).toBeTypeOf('string');
             expect(id && scope).toBeDefined();
-            expect(decoded.companyId && decoded.department && decoded.role).toBeUndefined();
-            expect(decoded.user).toMatchObject({id: documents.user._id.toString(), scope: 'password_reset_only'})
+            Object.keys(decoded.user).forEach(([key]) => {
+                expect(decoded.user[key]).toBeUndefined();
+            })
+            expect(decoded.user).toMatchObject({id: documents[0].users[0]._id.toString(), scope: 'password_reset_only'})
         })
     })
 })

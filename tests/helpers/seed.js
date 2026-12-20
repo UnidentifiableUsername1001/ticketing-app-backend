@@ -2,7 +2,9 @@ import { user } from "../../models/user.js";
 import { company } from "../../models/company.js";
 import { department } from "../../models/department.js";
 import { ticket } from "../../models/ticket.js";
+import { hash } from "bcryptjs";
 import { fakeCompany, fakeDepartment, fakePerson, fakeTicket, fakeComment } from "./fakeDocuments.js";
+import { comments } from "../../models/comments.js";
 /** @import { TicketOptions } from './fakeDocuments.js' */
 /** @import { CommentOptions } from './fakeDocuments.js' */
 /** @import { UserOptions } from './fakeDocuments.js' */
@@ -39,28 +41,26 @@ import { fakeCompany, fakeDepartment, fakePerson, fakeTicket, fakeComment } from
  * @returns {Promise<Object[]>}
  */
 
-async function seedData(
-    options={
-        amount: {
-            tenants: 1,
-            departments: 1,
-            users: 1,
-            tickets: null,
-            comments: null
-        },
-        docOptions: {
-            user: {
-                role: null,
-                passwordResetRequired: false
-            }
-        }
+const defaultAmounts = {
+    tenants: 1,
+    departments: 1,
+    users: 1,
+    tickets: null,
+    comments: null
+}
+
+async function seedData({amount = {}, docOptions = {}} = {}) {
+    
+    const mergedAmounts = {
+        ...defaultAmounts,
+        ...amount
     }
-) {
+
     const tenants = []
 
     const amounts = {}
         
-    Object.entries(options.amount).forEach(([key, value]) => {
+    Object.entries(mergedAmounts).forEach(([key, value]) => {
         let override = null;
 
         if(key !== 'tickets' && key !== 'comments') {
@@ -94,54 +94,58 @@ async function seedData(
             
         // [ DEPT INJECTION ]            
         for(const dept of amounts.departments) {
-            const newDepartment = new department({ ...fakeDepartment(options.docOptions.department), companyId: newCompany._id });
+            const newDepartment = new department({ ...fakeDepartment(docOptions?.department ?? null), companyId: newCompany._id });
                 newDepartment.$locals.skipTenant = true
             const saved = await newDepartment.save();
-            finalTenant.departments = [].push(saved); 
+            finalTenant.departments.push(saved); 
         }
 
         const rawUsers = [];
 
         // [ USER INJECTION ]
-        for(const item of amounts.users) {
-            if(amounts.user.length === 1) {
-                rawUsers.push(fakePerson(
+        for(const item of amounts?.users) {
+
+            const hashedPass = (pass) => hash(pass, 10)
+
+            if(amounts?.users?.length === 1) {
+                const theUser = fakePerson(
                     {
                         company: finalTenant.company,
                         department: finalTenant.departments[0]
                     },
                     {
-                        ...options.docOptions.user,
-                        role: options.docOptions.user.role ?? 'Admin'
+                        ...docOptions?.user,
+                        role: docOptions?.user?.role ?? 'Admin'
                     },
-                ))
+                )
 
-                const newUser = new user(rawUsers[0]);
+                const newUser = new user({...theUser, password: await hashedPass(theUser.password)});
                     newUser.$locals.skipTenant = true
                     await newUser.save();
-                return finalTenant.users.push({...rawUsers[0], _id: newUser._id})
+                rawUsers.push({...theUser, _id: newUser._id}) 
+            } else {
+                const randomDepartment = finalTenant.departments.length > 1
+                    ? finalTenant.departments[Math.floor(Math.random() * finalTenant.departments.length)]
+                    : finalTenant.departments[0]
+
+                const roleToSet = amounts.users.indexOf(item) === 0
+                    ? 'Admin'
+                    : amounts.users.indexOf(item) === 1
+                    ? docOptions?.user?.role
+                    : null
+
+                const rawUser = fakePerson({
+                    company: finalTenant.company,
+                    department: randomDepartment
+                }, {...docOptions?.user, role: roleToSet});
+
+                const newUser = new user({...rawUser, password: await hashedPass(rawUser.password)});
+                    newUser.$locals.skipTenant = true
+                    await newUser.save();
+
+                rawUsers.push({...rawUser, _id: newUser._id});
             }
-
-            const randomDepartment = finalTenant.departments.length > 1
-                ? finalTenant.departments[Math.floor(Math.random() * finalTenant.departments.length)]
-                : finalTenant.departments[0]
-
-            const roleToSet = amounts.users.indexOf(item) === 0
-                ? 'Admin'
-                : amounts.users.indexOf(item) === 1
-                ? options?.docOptions?.user?.role
-                : null
-
-            const rawUser = fakePerson({
-                company: finalTenant.company,
-                department: randomDepartment
-            }, {...options.docOptions.user, role: roleToSet});
-
-            const newUser = new user(rawUser);
-                newUser.$locals.skipTenant = true
-                await newUser.save();
-
-            rawUsers.push({...rawUser, _id: newUser._id});
+            
         };
 
         finalTenant.users = [...rawUsers]
@@ -155,7 +159,7 @@ async function seedData(
                         user: finalTenant.users[Math.floor(Math.random() * finalTenant.users.length)]
                     },
                     {
-                        ...options.docOptions.ticket
+                        ...docOptions?.ticket
                     }
                 ));
 
@@ -169,13 +173,14 @@ async function seedData(
 
         if(amounts.comments) {
             for(const comm of amounts.comments) {
-                const newComment = new ticket(fakeComment(
+                const newComment = new comments(fakeComment(
                     {
                         company: finalTenant.company,
-                        ticket: finalTenant.tickets[Math.floor(Math.random() * finalTenant.tickets.length)]
+                        ticket: finalTenant.tickets[Math.floor(Math.random() * finalTenant.tickets.length)],
+                        user: finalTenant.users[Math.floor(Math.random() * finalTenant.users.length)]
                     },
                     {
-                        ...options.docOptions.comment
+                        ...docOptions?.comment
                     }
                 ));
 

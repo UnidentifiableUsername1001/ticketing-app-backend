@@ -44,9 +44,6 @@ const reqAuthPassReset = (req, res, next) => {
         
         const decoded = jwt.verify(splitToken, JWT_SECRET);
 
-        console.log(decoded)
-        
-
         if (decoded.user.scope !== 'password_reset_only'){
             return res.status(401).json({message: 'Incorrect token type for this operation'});
         }

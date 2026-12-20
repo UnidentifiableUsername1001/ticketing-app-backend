@@ -28,15 +28,20 @@ function fakeCompany() {
  */
 
 /**
+ * @typedef {Object} TicketTypes
+ * @property {TicketType[]} [ticketTypes] 
+ */
+
+/**
  * 
- * @param {TicketType[]} [options={}]
+ * @param {TicketTypes} [options={}]
  * @returns {Object} Returns department object
  */
 
 function fakeDepartment(options) {
     const theDepartment = {
         companyId: null,
-        name: faker.commerce.department(),
+        name: faker.string.alphanumeric({length: 20}),
         config: {
             assignmentStrategy: 'Load Balance' 
         } 
@@ -81,10 +86,10 @@ function fakePerson({company, department}, options) {
             length: 20,
             prefix: '1!Gh'
         }),
-        role: options.role ?? randomRole,
-        companyId: company._id ?? company,
-        departmentId: department._id ?? department,
-        passwordResetRequired: false
+        role: options?.role ?? randomRole,
+        companyId: company?._id ?? company,
+        departmentId: department?._id ?? department,
+        passwordResetRequired: options?.passwordResetRequired ?? false
     }
 
     if(options && Object.keys(options).length > 0) {
