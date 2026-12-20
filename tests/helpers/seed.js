@@ -1,97 +1,197 @@
-import { user } from "../../models/user";
-import { company } from "../../models/company";
-import { department } from "../../models/department";
-import { ticket } from "../../models/ticket";
-import bcrypt from "bcryptjs";
-import { fakeCompany, fakeDepartment, fakePerson, fakeTicket } from "./fakeDocuments";
+import { user } from "../../models/user.js";
+import { company } from "../../models/company.js";
+import { department } from "../../models/department.js";
+import { ticket } from "../../models/ticket.js";
+import { fakeCompany, fakeDepartment, fakePerson, fakeTicket, fakeComment } from "./fakeDocuments.js";
+/** @import { TicketOptions } from './fakeDocuments.js' */
+/** @import { CommentOptions } from './fakeDocuments.js' */
+/** @import { UserOptions } from './fakeDocuments.js' */
+/** @import { TicketType } from './fakeDocuments.js' */
 
-// <---------- Design Notes ---------->
-// [ ARCHITECTURE ]
-// I want the function seedData to seed a number of documents based on the numToSeed option. I can create an iterable array from the integer provided by each prop of numToSeed
-// A document will be seeded for each element of said integer array. It's important, however, that seed follows the stages:
+/**
+ * @typedef {Object} AmountOptions
+ * @property { number } [tenants=1] - Number of tenants (Companies) to create (min 1, max 4)
+ * @property { number } [departments=1] - Number of departments to create (min 1, max 4)
+ * @property { number } [users=1] - Number of users to create (min 1, max 4)
+ * @property { number } [tickets=0] - Number of tickets to create (null or max 4)
+ * @property { number } [comments=0] - Number of comments to create (null or max 4)
+ */
 
-// Tenant --> Department --> User --> Ticket --> Comment
+/**
+ * @typedef {Object} DocOptions
+ * @property {TicketType} [department]
+ * @property {TicketOptions} [ticket]
+ * @property {UserOptions} [user]
+ * @property {CommentOptions} [comment]
+ */
 
-// To achieve this, the tenant acts as the primary loop with nested loops for each other document below that.
-// As to the distribution of documents between tenants, I think duplication of document structure accross each tenant is fine, but I should be careful not to
-// have all proceeding stages be products of the preceding document total, for example: 
+/**
+ * @typedef {Object} BuilderOptions
+ * @property {AmountOptions} [amount] Amount of entities to generate
+ * @property {boolean} [assertPasswordReset=false] sets requirePasswordReset = true on user documents.
+ * @property {'Admin' | 'Manager' | 'User' | null } [setRole=null] Optional role override, otherwise randomly selected.
+ * @property {DocOptions} [docOptions] Options to inject custom data into seeded documents
+ */
 
-// 2 tenants * 2 departments * 2 users * 2 tickets * 2 comments = 2^5 
+/**
+ * @description Seeds test records into the in-memory database. Default return includes 1 company, 1 departmnet and 1 user 
+ * @param {BuilderOptions} [options={}]
+ * @returns {Promise<Object[]>}
+ */
 
-// Although I doubt there's need for more than 2 tenants in a given test, I'll cap the total of each document to 4
-// To prevent 4^5 max operations, I'll employ the following rules:
-
-// Allow d departments per Te tenants (d*Te) -> The given number of users is distributed randomly accross the departments, the tickets accross the users 
-// and the comments across the tickets. This results in a worst case operational overhead of: 
-// Te(d + u + t + c) = 4(16) = 64 or 2^6
-// 
-// The function ultimately returns an array of tenant objects ->  { company: {}, departments: [{}], users: [{}], tickets: [{}], comments: [{}] }
-//
-//
-// [ ROLES ]
-// Regarding roles, I want to ensure that if options.amount.users > 1, at least 1 user is an Admin, 1 user is the role of options.setRole 
-// and the rest are randomly assigned. If options.amount.users === 1, then setRole is assigned to the users role
-
-async function seedData(options={
-    assertPasswordReset: false,
-    setRole: null,
-    amount: {
-        tenants: 1,
-        departments: 1,
-        users: 1,
-        tickets: 0,
-        comments: 0
-    }
-}) {
-    let documents = {
-        user: fakePerson(options.setRole),
-        department: fakeDepartment(),
-        company: fakeCompany(),
-    };
-    
-    documents.user.passwordResetRequired = options.assertPasswordReset;
-
-    const newCompany = new company(documents.company);
-        await newCompany.save();
-
-    const newDepartment = new department({...documents.department, companyId: newCompany._id});
-        newDepartment.$locals.skipTenant = true
-        await newDepartment.save();
-
-    const salt = await bcrypt.genSalt(10);
-    const hash = await bcrypt.hash(documents.user.password, salt);
-    const newUser = new user({
-        ...documents.user,
-        password: hash,
-        companyId: newCompany._id,
-        departmentId: newDepartment._id
-    });
-        newUser.$locals.skipTenant = true
-        await newUser.save();
-    
-    documents = {
-        ...documents,
-        company: {
-            ...documents.company,
-            companyId: newCompany._id,
-            _id: newCompany._id
+async function seedData(
+    options={
+        amount: {
+            tenants: 1,
+            departments: 1,
+            users: 1,
+            tickets: null,
+            comments: null
         },
-        department: {
-            ...documents.department,
-            companyId: newDepartment._id,
-            _id: newDepartment._id
-        },
-        user: {
-            ...documents.user,
-            companyId: newCompany._id,
-            _id: newUser._id,
-            departmentId: newDepartment._id
+        docOptions: {
+            user: {
+                role: null,
+                passwordResetRequired: false
+            }
         }
     }
+) {
+    const tenants = []
 
-    return documents;
-};
+    const amounts = {}
+        
+    Object.entries(options.amount).forEach(([key, value]) => {
+        let override = null;
+
+        if(key !== 'tickets' && key !== 'comments') {
+            value < 1
+            ? override = 1
+            : null
+        }
+
+        value > 4
+        ? override = 4
+        : null
+
+        const items = Array.from({ length: override ?? value }, ( v, i ) => i);
+        amounts[key] = items
+    });
+        
+
+    for(const tenant of amounts.tenants) {
+        
+        const finalTenant = {
+            company: null,
+            departments: [],
+            users: [],
+            tickets: [],
+            comments: [],
+        }
+
+        const newCompany = new company(fakeCompany());
+            finalTenant.company = await newCompany.save();
+
+            
+        // [ DEPT INJECTION ]            
+        for(const dept of amounts.departments) {
+            const newDepartment = new department({ ...fakeDepartment(options.docOptions.department), companyId: newCompany._id });
+                newDepartment.$locals.skipTenant = true
+            const saved = await newDepartment.save();
+            finalTenant.departments = [].push(saved); 
+        }
+
+        const rawUsers = [];
+
+        // [ USER INJECTION ]
+        for(const item of amounts.users) {
+            if(amounts.user.length === 1) {
+                rawUsers.push(fakePerson(
+                    {
+                        company: finalTenant.company,
+                        department: finalTenant.departments[0]
+                    },
+                    {
+                        ...options.docOptions.user,
+                        role: options.docOptions.user.role ?? 'Admin'
+                    },
+                ))
+
+                const newUser = new user(rawUsers[0]);
+                    newUser.$locals.skipTenant = true
+                    await newUser.save();
+                return finalTenant.users.push({...rawUsers[0], _id: newUser._id})
+            }
+
+            const randomDepartment = finalTenant.departments.length > 1
+                ? finalTenant.departments[Math.floor(Math.random() * finalTenant.departments.length)]
+                : finalTenant.departments[0]
+
+            const roleToSet = amounts.users.indexOf(item) === 0
+                ? 'Admin'
+                : amounts.users.indexOf(item) === 1
+                ? options?.docOptions?.user?.role
+                : null
+
+            const rawUser = fakePerson({
+                company: finalTenant.company,
+                department: randomDepartment
+            }, {...options.docOptions.user, role: roleToSet});
+
+            const newUser = new user(rawUser);
+                newUser.$locals.skipTenant = true
+                await newUser.save();
+
+            rawUsers.push({...rawUser, _id: newUser._id});
+        };
+
+        finalTenant.users = [...rawUsers]
+
+        if(amounts.tickets) {
+            for(const tick of amounts.tickets) {
+                const newTicket = new ticket(fakeTicket(
+                    {
+                        company: finalTenant.company,
+                        department: finalTenant.departments[Math.floor(Math.random() * finalTenant.departments.length)],
+                        user: finalTenant.users[Math.floor(Math.random() * finalTenant.users.length)]
+                    },
+                    {
+                        ...options.docOptions.ticket
+                    }
+                ));
+
+                newTicket.$locals.skipTenant = true
+
+                const saved = await newTicket.save();
+
+                finalTenant.tickets.push(saved)
+            }
+        }
+
+        if(amounts.comments) {
+            for(const comm of amounts.comments) {
+                const newComment = new ticket(fakeComment(
+                    {
+                        company: finalTenant.company,
+                        ticket: finalTenant.tickets[Math.floor(Math.random() * finalTenant.tickets.length)]
+                    },
+                    {
+                        ...options.docOptions.comment
+                    }
+                ));
+
+                newComment.$locals.skipTenant = true
+
+                const saved = await newComment.save();
+
+                finalTenant.comments.push(saved)
+            }
+        }
+        tenants.push(finalTenant)
+    }
+
+    return tenants;
+}
 
 export {
-    seedOneOfEach
+    seedData
 }

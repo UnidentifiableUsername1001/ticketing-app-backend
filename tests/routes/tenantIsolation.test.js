@@ -1,62 +1,48 @@
-import { seedData } from "../helpers/seed";
+import { seedData } from '../helpers/seed';
 import jwt from 'jsonwebtoken';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { request } from '../setup';
-import { faker } from "@faker-js/faker";
 import { ticket } from "../../models/ticket";
 import { department } from "../../models/department";
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
 describe('Test Tenant Isolation', () => {
-    const tenants = {
-            tenantA: null,
-            tenantB: null,
-            tenantC: null
-        };
-    beforeEach(async () => {
-        const oneTicket = ({user, department, company}) => {
-            return {
-                title: faker.lorem.words(5),
-                description: {
-                    bodyText: faker.lorem.words(15)
-                },
-                ticketType: 'General Enquiry',
-                status: 'Open',
-                createdBy: user._id,
-                companyId: company._id,
-                departmentId: department._id
+    const tenants = seedData({
+        amount: {
+            tenants: 3,
+            departments: 2,
+            users: 4,
+            tickets: 3,
+            comments: 3
+        },
+        docOptions: {
+            user: {
+                role: 'User'
             }
         }
+    })
+    beforeEach(async () => {
 
-        for(const prop in tenants) {
+        tenants.authTokens = [];
 
-            let seedData;
+        for(const comp of tenants) {
 
-            if(prop === 'tenantC') {
-                seedData = await seedData({setRole: 'User', assertPasswordReset: false});
-            } else {
-                seedData = await seedData({setRole: 'Admin', assertPasswordReset: false});
+            const adminUser = () => {
+                for(let i = 0; i < comp.users.length; i++) {
+                    if(comp.users[i].role === 'Admin') return comp.users[i]
+                }
             }
-            
-            seedData.ticket = oneTicket(seedData);
-
-            const newTicket = new ticket(seedData.ticket);
-                newTicket.$locals.skipTenant = true
-                await newTicket.save();
-            seedData.ticket = {
-                ...seedData.ticket,
-                _id: newTicket._id
-            };
 
             const auth = await request.post('/api/auth/login').send({
-                email: seedData.user.email,
-                password: seedData.user.password
+                email: adminUser.email,
+                password: adminUser.password
             });
 
-            seedData.authToken = auth.body.authToken;
-
-            tenants[prop] = seedData
+            tenants.authTokens.push({
+                userId: adminUser._id,
+                token: auth.body.authToken
+            })
         }
     })
     describe('Test /api/ticket/', () => {
