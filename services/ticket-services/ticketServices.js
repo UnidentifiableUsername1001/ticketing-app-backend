@@ -8,7 +8,7 @@ async function ticketAssignment (deptId) {
         const dept = await department.findOne({_id: deptId});
         const usersInDept = await user.find({departmentId: deptId});
 
-        if (usersInDept.length == 0 || dept == null) return null;
+        if (usersInDept.length === 0 || dept == null) return null;
 
         if (dept.config.assignmentStrategy == 'load balance') {
 
@@ -21,14 +21,16 @@ async function ticketAssignment (deptId) {
 
             const mappedResult = result.map(({_id}) => (_id.toString()));
 
+            let userToAssign = result[0]._id.toString();
+
             for (let i = 0; i < usersInDept.length; i++) {
                 if (!mappedResult.includes(usersInDept[i]._id.toString())) {
-                        return usersInDept[i]._id.toString();
-                    };
-                }
-
-                return result[0]._id.toString();
+                        return userToAssign = usersInDept[i]._id.toString();
+                };
             }
+
+            return userToAssign
+        }
     } catch (e) {
         console.log(e);
     }

@@ -243,7 +243,7 @@ const ticketUpdateMeta = async (req, res) => {
 
         const { status, assignedTo, followers } = req.body;
         
-        if (req.user.department === ticketToUpdate.departmentId || req.user.role === 'Admin') {
+        if (req.user.department === ticketToUpdate.departmentId.toString() || req.user.role === 'Admin') {
             if (status) ticketToUpdate.status = status;
             if (assignedTo) ticketToUpdate.assignedTo = assignedTo;
         } else {
